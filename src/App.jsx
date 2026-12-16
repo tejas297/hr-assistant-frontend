@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import ReactMarkdown from 'react-markdown'
 import './App.css'
 import AdminPanel from './AdminPanel'
 
@@ -17,7 +18,7 @@ function makeSessionId() {
 }
 
 function App() {
-  const [sessionId] = useState(() => {
+  const [sessionId, setSessionId] = useState(() => {
     const stored = window.localStorage.getItem(SESSION_KEY)
     if (stored) return stored
     const next = makeSessionId()
@@ -37,6 +38,7 @@ function App() {
   const [adminAuthenticated, setAdminAuthenticated] = useState(() => {
     return Boolean(window.localStorage.getItem(ADMIN_TOKEN_KEY))
   })
+  const [copiedId, setCopiedId] = useState(null)
 
   const handleViewChange = (view) => {
     setCurrentView(view)
@@ -94,13 +96,13 @@ function App() {
     window.localStorage.setItem(CURRENT_VIEW_KEY, 'chat')
   }
 
-  const submitQuestion = async (event) => {
-    event?.preventDefault()
-    const trimmedQuestion = question.trim()
-    console.log('Submitting question:', trimmedQuestion)
+  const askQuestion = async (text) => {
+    const trimmedQuestion = text.trim()
     if (!trimmedQuestion || isLoading) return
 
-    setMessages((current) => [...current, { role: 'user', content: trimmedQuestion }])
+    const stamp = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+    setMessages((current) => [...current, { role: 'user', content: trimmedQuestion, time: stamp() }])
     setQuestion('')
     setError('')
     setIsLoading(true)
@@ -112,16 +114,12 @@ function App() {
         body: JSON.stringify({ session_id: sessionId, question: trimmedQuestion }),
       })
       const data = await response.json()
-      console.log('API response status:', response.status)
-      console.log('API response data:', data)
-      
+
       if (!response.ok) {
-        console.error('API error:', data)
         throw new Error(data.detail?.[0]?.msg || data.detail || 'Unable to get an answer')
       }
 
       if (!data.answer) {
-        console.warn('No answer in response:', data)
         throw new Error('No answer received from server')
       }
 
@@ -130,12 +128,37 @@ function App() {
         content: data.answer,
         reasoning: data.reasoning,
         sources: data.sources || [],
+        suggestions: data.suggestions || [],
+        time: stamp(),
       }])
     } catch (requestError) {
-      console.error('Request error:', requestError)
       setError(requestError.message || 'Something went wrong. Please try again.')
     } finally {
       setIsLoading(false)
+    }
+  }
+
+  const submitQuestion = (event) => {
+    event?.preventDefault()
+    askQuestion(question)
+  }
+
+  const startNewChat = () => {
+    const next = makeSessionId()
+    window.localStorage.setItem(SESSION_KEY, next)
+    setSessionId(next)
+    setMessages([])
+    setError('')
+    setQuestion('')
+  }
+
+  const copyMessage = async (id, content) => {
+    try {
+      await navigator.clipboard.writeText(content)
+      setCopiedId(id)
+      window.setTimeout(() => setCopiedId(null), 1500)
+    } catch {
+      setCopiedId(null)
     }
   }
 
@@ -217,6 +240,14 @@ function App() {
                     : 'Offline'}
               </button>
               <button
+                className="nav-button"
+                type="button"
+                onClick={startNewChat}
+                title="Start a new conversation"
+              >
+                New chat
+              </button>
+              <button
                 className="nav-button admin-nav"
                 type="button"
                 onClick={() => handleViewChange('admin')}
@@ -254,7 +285,8 @@ function App() {
                     <button
                       key={suggestion}
                       type="button"
-                      onClick={() => setQuestion(suggestion)}
+                      onClick={() => askQuestion(suggestion)}
+                      disabled={isLoading}
                     >
                       {suggestion}
                     </button>
@@ -262,30 +294,63 @@ function App() {
                 </div>
               </div>
             )}
-            {messages.map((message, index) => (
-              <article className={`message ${message.role}`} key={`${message.role}-${index}`}>
-                <div className="message-label">
-                  {message.role === 'user' ? 'You' : 'Policy companion'}
-                </div>
-                <div className="message-body">{message.content}</div>
-                {message.reasoning && (
-                  <details className="reasoning">
-                    <summary>How this answer was found</summary>
-                    <p>{message.reasoning}</p>
-                  </details>
-                )}
-                {message.sources?.length > 0 && (
-                  <div className="sources">
-                    <span>Sources</span>
-                    {message.sources.map((source) => (
-                      <small key={`${source.document_name}-${source.page_number}`}>
-                        {source.document_name}, page {source.page_number}
-                      </small>
-                    ))}
+            {messages.map((message, index) => {
+              const id = `${message.role}-${index}`
+              return (
+                <article className={`message ${message.role}`} key={id}>
+                  <div className="message-meta">
+                    <span className="message-label">
+                      {message.role === 'user' ? 'You' : 'Policy companion'}
+                    </span>
+                    {message.time && <span className="message-time">{message.time}</span>}
+                    {message.role === 'assistant' && (
+                      <button
+                        type="button"
+                        className="copy-button"
+                        onClick={() => copyMessage(id, message.content)}
+                      >
+                        {copiedId === id ? 'Copied' : 'Copy'}
+                      </button>
+                    )}
                   </div>
-                )}
-              </article>
-            ))}
+                  <div className="message-body">
+                    {message.role === 'assistant'
+                      ? <ReactMarkdown>{message.content}</ReactMarkdown>
+                      : message.content}
+                  </div>
+                  {message.reasoning && (
+                    <details className="reasoning">
+                      <summary>How this answer was found</summary>
+                      <p>{message.reasoning}</p>
+                    </details>
+                  )}
+                  {message.sources?.length > 0 && (
+                    <div className="sources">
+                      <span>Sources</span>
+                      {message.sources.map((source) => (
+                        <small key={`${source.document_name}-${source.page_number}`}>
+                          {source.document_name}, page {source.page_number}
+                        </small>
+                      ))}
+                    </div>
+                  )}
+                  {message.suggestions?.length > 0 && (
+                    <div className="message-suggestions">
+                      {message.suggestions.map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => askQuestion(suggestion)}
+                          disabled={isLoading}
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </article>
+              )
+            })}
             {isLoading && (
               <div className="message assistant loading">
                 <div className="message-label">Policy companion</div>
