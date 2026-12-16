@@ -237,8 +237,19 @@ h1 {
     align-self: flex-end;
 }
 
-.message-label {
+.message-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 6px;
+}
+
+.message.user .message-meta {
+    justify-content: flex-end;
+}
+
+.message-label {
+    margin-bottom: 0;
     color: #a17a63;
     font-size: 11px;
     font-weight: 600;
@@ -251,6 +262,27 @@ h1 {
     text-align: right;
 }
 
+.message-time {
+    color: #a7b0b1;
+    font-size: 11px;
+}
+
+.copy-button {
+    margin-left: auto;
+    padding: 3px 9px;
+    color: #6e7778;
+    background: transparent;
+    border: 1px solid #dedbd3;
+    border-radius: 999px;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.copy-button:hover {
+    color: #276d68;
+    border-color: #82b4a6;
+}
+
 .message-body {
     padding: 15px 17px;
     color: #34444c;
@@ -258,13 +290,66 @@ h1 {
     border-radius: 3px 16px 16px 16px;
     font-size: 15px;
     line-height: 1.6;
-    white-space: pre-wrap;
 }
 
 .message.user .message-body {
     color: #fffdf8;
     background: #276d68;
     border-radius: 16px 3px 16px 16px;
+    white-space: pre-wrap;
+}
+
+.message-body p:first-child {
+    margin-top: 0;
+}
+
+.message-body p:last-child {
+    margin-bottom: 0;
+}
+
+.message-body ul,
+.message-body ol {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+.message-body li {
+    margin-bottom: 4px;
+}
+
+.message-body code {
+    padding: 1px 5px;
+    background: rgba(0, 0, 0, .06);
+    border-radius: 4px;
+    font-size: 13px;
+}
+
+.message-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.message-suggestions button {
+    padding: 9px 12px;
+    color: #4d6065;
+    background: #f4f0e8;
+    border: 1px solid #e4ddd0;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.message-suggestions button:hover:not(:disabled) {
+    border-color: #82b4a6;
+    color: #276d68;
+}
+
+.message-suggestions button:disabled,
+.suggestions button:disabled {
+    opacity: .5;
+    cursor: default;
 }
 
 .reasoning {
